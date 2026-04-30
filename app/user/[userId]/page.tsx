@@ -17,10 +17,14 @@ import {
 } from "firebase/firestore";
 
 import { auth, db } from "@/src/lib/firebase";
+import { getOrCreateDmChat } from "@/lib/getOrCreateDmChat";
 import { toggleFollowFirestore } from "@/src/lib/toggleFollowFirestore";
+import { getDisplayName } from "@/src/lib/getDisplayName";
+import { handleSnapshotError } from "@/src/lib/snapshotError";
 
 type UserRow = {
   username?: string;
+  role?: "reader" | "writer";
 };
 
 export default function UserProfilePage() {
@@ -44,6 +48,7 @@ export default function UserProfilePage() {
   const [viewerFollowing, setViewerFollowing] = useState<string[]>([]);
   const [followBusy, setFollowBusy] = useState(false);
   const [editBusy, setEditBusy] = useState(false);
+  const [messageBusy, setMessageBusy] = useState(false);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (u) =>
@@ -59,17 +64,25 @@ export default function UserProfilePage() {
     }
 
     const userRef = doc(db, "users", viewerUid);
-    const unsub = onSnapshot(userRef, (snap) => {
-      const raw = snap.data()?.following as string[] | undefined;
-      setViewerFollowing(raw ?? []);
-    });
+    const unsub = onSnapshot(
+      userRef,
+      (snap) => {
+        const raw = snap.data()?.following as string[] | undefined;
+        setViewerFollowing(raw ?? []);
+      },
+      handleSnapshotError,
+    );
 
     void (async () => {
       const snap = await getDoc(userRef);
       if (!snap.exists()) {
         await setDoc(userRef, {
           uid: viewerUid,
-          username: `user_${viewerUid.slice(0, 6)}`,
+          username:
+            auth.currentUser != null
+              ? getDisplayName(auth.currentUser, null)
+              : "User",
+          role: "reader",
           followers: [] as string[],
           following: [] as string[],
           createdAt: serverTimestamp(),
@@ -113,6 +126,24 @@ export default function UserProfilePage() {
       setEditBusy(false);
     }
   }, [viewerUid, userId, editBusy]);
+
+  const handleMessage = useCallback(async () => {
+    if (!auth.currentUser || !userId || messageBusy) return;
+    if (auth.currentUser.uid === userId) return;
+
+    setMessageBusy(true);
+    try {
+      const chatId = await getOrCreateDmChat(
+        auth.currentUser.uid,
+        userId,
+      );
+      router.push(`/chat/${chatId}`);
+    } catch (e) {
+      console.error("getOrCreateDmChat:", e);
+    } finally {
+      setMessageBusy(false);
+    }
+  }, [userId, messageBusy, router]);
 
   const handleFollowToggle = useCallback(async () => {
     if (!viewerUid || !userId || followBusy || viewerUid === userId) return;
@@ -187,7 +218,7 @@ export default function UserProfilePage() {
         setLoading(false);
       },
       (err) => {
-        console.error("Profile posts:", err);
+        handleSnapshotError(err);
         if (!cancelled) {
           setPosts([]);
           setLoading(false);
@@ -217,7 +248,7 @@ export default function UserProfilePage() {
     );
   }
 
-  const handle = userData?.username?.trim() || `user_${userId.slice(0, 6)}`;
+  const handle = userData?.username?.trim() || "User";
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-[#05010a] via-[#0a0220] to-[#140033] p-6 text-white">
@@ -240,16 +271,30 @@ export default function UserProfilePage() {
           >
             Edit Profile
           </button>
-        ) : showFollow ? (
-          <button
-            type="button"
-            disabled={followBusy}
-            onClick={() => void handleFollowToggle()}
-            className="shrink-0 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/90 shadow-sm transition hover:border-purple-400/35 hover:bg-purple-500/15 disabled:opacity-50 sm:text-sm"
-          >
-            {isFollowing ? "Following" : "Follow"}
-          </button>
-        ) : null}
+        ) : (
+          <>
+            {showFollow ? (
+              <button
+                type="button"
+                disabled={followBusy}
+                onClick={() => void handleFollowToggle()}
+                className="shrink-0 rounded-full border border-white/15 bg-white/[0.07] px-3.5 py-1.5 text-xs font-semibold tracking-wide text-white/90 shadow-sm transition hover:border-purple-400/35 hover:bg-purple-500/15 disabled:opacity-50 sm:text-sm"
+              >
+                {isFollowing ? "Following" : "Follow"}
+              </button>
+            ) : null}
+            {auth.currentUser && userId && !isOwner ? (
+              <button
+                type="button"
+                disabled={messageBusy}
+                onClick={() => void handleMessage()}
+                className="shrink-0 rounded-full border border-white/20 px-4 py-1.5 text-sm text-gray-300 transition hover:bg-white/10 hover:text-white disabled:opacity-50"
+              >
+                {messageBusy ? "…" : "Message"}
+              </button>
+            ) : null}
+          </>
+        )}
       </div>
 
       <p className="mb-6 opacity-70">

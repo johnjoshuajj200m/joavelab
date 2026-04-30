@@ -34,7 +34,7 @@ export async function toggleFollowFirestore(
   if (!targetSnap.exists()) {
     await setDoc(targetUserRef, {
       uid: targetUserId,
-      username: `user_${targetUserId.slice(0, 6)}`,
+      username: "User",
       followers: [],
       following: [],
       createdAt: serverTimestamp(),

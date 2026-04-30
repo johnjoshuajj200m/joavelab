@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { User } from "firebase/auth";
 import { onAuthStateChanged } from "firebase/auth";
 import { auth, db } from "@/src/lib/firebase";
+import { handleSnapshotError } from "@/src/lib/snapshotError";
 import {
   collection,
   getDocs,
@@ -43,7 +44,7 @@ function formatNotifTime(timestamp?: { seconds?: number } | null) {
 function actorHandle(n: NotificationRow): string {
   const raw =
     n.fromUsername?.trim() ||
-    (n.fromUserId ? `user_${n.fromUserId.slice(0, 6)}` : "Someone");
+    (n.fromUserId ? "User" : "Someone");
   return String(raw).replace(/^@/, "");
 }
 
@@ -81,14 +82,18 @@ export default function NotificationsPage() {
       orderBy("createdAt", "desc"),
     );
 
-    const unsubscribe = onSnapshot(notificationsQuery, (snapshot) => {
-      setItems(
-        snapshot.docs.map((d) => ({
-          id: d.id,
-          ...(d.data() as Omit<NotificationRow, "id">),
-        })),
-      );
-    });
+    const unsubscribe = onSnapshot(
+      notificationsQuery,
+      (snapshot) => {
+        setItems(
+          snapshot.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<NotificationRow, "id">),
+          })),
+        );
+      },
+      handleSnapshotError,
+    );
 
     return () => unsubscribe();
   }, [user]);
@@ -126,7 +131,7 @@ export default function NotificationsPage() {
   }, [user?.uid]);
 
   return (
-    <main className="min-h-screen scroll-smooth bg-gradient-to-br from-[#05010a] via-[#0a0220] to-[#140033] px-4 py-8 antialiased text-white sm:px-6">
+    <main className="min-h-screen scroll-smooth px-4 py-8 text-white antialiased sm:px-6">
       <div className="mx-auto w-full max-w-lg">
         <div className="mb-8 flex items-center justify-between gap-3">
           <h1 className="text-xl font-bold tracking-tight">Notifications</h1>
@@ -162,10 +167,10 @@ export default function NotificationsPage() {
                   : null;
               const navHref = postHref ?? profileHref;
 
-              const cardClass = `flex w-full rounded-2xl border px-4 py-4 text-left transition hover:bg-white/[0.06] ${
+              const cardClass = `flex w-full rounded-2xl border px-4 py-4 text-left backdrop-blur-xl transition hover:bg-white/[0.06] ${
                 isUnread
-                  ? "border-fuchsia-400/30 bg-white/[0.06] shadow-[0_0_24px_-8px_rgba(168,85,247,0.35)]"
-                  : "border-white/[0.08] bg-white/[0.04]"
+                  ? "border-purple-400/35 bg-white/[0.06] shadow-[0_0_20px_rgba(139,92,246,0.2)]"
+                  : "border-white/10 bg-white/5"
               }`;
 
               const body = (
@@ -173,7 +178,7 @@ export default function NotificationsPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
                       <p className="break-words text-[15px] leading-snug text-white/95">
-                        <span className="font-semibold text-fuchsia-200/95">
+                        <span className="font-semibold text-purple-200/95">
                           @{handle}
                         </span>{" "}
                         <span className="text-white/80">{action}</span>
