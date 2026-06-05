@@ -147,6 +147,7 @@ export default function Home() {
     following?: string[];
   } | null>(null);
   const [usersById, setUsersById] = useState<Record<string, string>>({});
+  const [avatarsById, setAvatarsById] = useState<Record<string, string>>({});
   const [user, setUser] = useState<User | null>(null);
 
   const activeTabRef = useRef(activeTab);
@@ -271,13 +272,20 @@ export default function Home() {
       collection(db, "users"),
       (snapshot) => {
         const next: Record<string, string> = {};
+        const nextAvatars: Record<string, string> = {};
         snapshot.docs.forEach((snap) => {
-          const row = snap.data() as { username?: string };
+          const row = snap.data() as { username?: string; avatar?: string };
           if (row.username?.trim()) {
             next[snap.id] = row.username.trim();
           }
+          const av =
+            typeof row.avatar === "string" && row.avatar.trim().length > 0
+              ? row.avatar.trim()
+              : "";
+          if (av) nextAvatars[snap.id] = av;
         });
         setUsersById(next);
+        setAvatarsById(nextAvatars);
       },
       handleSnapshotError,
     );
@@ -690,6 +698,11 @@ export default function Home() {
                               postItem.username)
                             : postItem.username
                         }
+                        authorAvatar={
+                          postItem.userId
+                            ? avatarsById[postItem.userId]
+                            : undefined
+                        }
                         isTrending={trendingPostIds.has(String(postItem.id))}
                         currentUserFollowing={currentUser?.following}
                         toggleFollow={user ? toggleFollow : undefined}
@@ -736,6 +749,11 @@ export default function Home() {
                             ? (usersById[postItem.userId] ??
                               postItem.username)
                             : postItem.username
+                        }
+                        authorAvatar={
+                          postItem.userId
+                            ? avatarsById[postItem.userId]
+                            : undefined
                         }
                         isTrending={trendingPostIds.has(String(postItem.id))}
                         currentUserFollowing={currentUser?.following}

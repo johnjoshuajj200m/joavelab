@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import BottomNav from "@/components/BottomNav";
+import AuthGuard from "@/components/AuthGuard";
 import PresenceProvider from "@/components/PresenceProvider";
 import TopBar from "@/components/TopBar";
+import { AuthProvider } from "@/context/AuthContext";
 
 import "./globals.css";
 
@@ -33,20 +35,24 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="flex min-h-full flex-col">
-        <PresenceProvider />
-        <TopBar />
-        <main className="relative min-h-screen flex-1 overflow-x-hidden overflow-y-auto bg-[#0b0b12] pb-24 pt-16 text-white">
-          <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.25),transparent_60%)]"
-            aria-hidden
-          />
-          <div
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom,rgba(59,130,246,0.2),transparent_60%)]"
-            aria-hidden
-          />
-          <div className="relative z-10 min-h-0 flex-1">{children}</div>
-        </main>
-        <BottomNav />
+        <AuthProvider>
+          <PresenceProvider />
+          <TopBar />
+          <main className="relative min-h-screen flex-1 overflow-x-hidden overflow-y-auto bg-[#0b0b12] pb-24 pt-16 text-white">
+            <div
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(168,85,247,0.25),transparent_60%)]"
+              aria-hidden
+            />
+            <div
+              className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_bottom,rgba(59,130,246,0.2),transparent_60%)]"
+              aria-hidden
+            />
+            <AuthGuard>
+              <div className="relative z-10 min-h-0 flex-1">{children}</div>
+            </AuthGuard>
+          </main>
+          <BottomNav />
+        </AuthProvider>
       </body>
     </html>
   );

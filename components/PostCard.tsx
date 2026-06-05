@@ -17,6 +17,7 @@ import {
   where,
 } from "firebase/firestore";
 
+import Avatar from "@/components/Avatar";
 import { auth, db } from "@/src/lib/firebase";
 import { handleSnapshotError } from "@/src/lib/snapshotError";
 
@@ -79,6 +80,8 @@ export type PostCardInput = {
   type?: string;
   community?: string;
   imageUrl?: string;
+  /** Author avatar URL (from user profile when available). */
+  authorAvatar?: string;
   anonymous?: boolean;
   /** True when this post is in the current trending top set. */
   isTrending?: boolean;
@@ -101,18 +104,6 @@ function formatTime(timestamp?: { seconds?: number } | null) {
   return `${Math.floor(diff / 86400)}d ago`;
 }
 
-function avatarInitial(displayHandle: string) {
-  const plain = displayHandle.replace(/^@/, "").trim();
-  if (!plain || plain.toLowerCase() === "anonymous") return "?";
-  const parts = plain.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0] ?? ""}${parts[1][0] ?? ""}`
-      .toUpperCase()
-      .slice(0, 2);
-  }
-  return plain.slice(0, 2).toUpperCase();
-}
-
 const actionBtnClass =
   "flex touch-manipulation items-center gap-1 rounded-full px-2 py-1 transition duration-200 hover:bg-white/10 active:scale-90";
 
@@ -122,6 +113,11 @@ export default function PostCard(props: PostCardInput) {
   const [commentCountLive, setCommentCountLive] = useState(0);
   const [user, setUser] = useState<User | null>(null);
   const [likePulse, setLikePulse] = useState(false);
+  const [storyImgBroken, setStoryImgBroken] = useState(false);
+
+  useEffect(() => {
+    setStoryImgBroken(false);
+  }, [props.imageUrl]);
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, setUser);
@@ -150,7 +146,6 @@ export default function PostCard(props: PostCardInput) {
   const anon = props.anonymous === true;
   const rawName = anon ? "anonymous" : props.username?.trim() || FALLBACK_AUTHOR;
   const displayHandle = `@${String(rawName).replace(/^@/, "")}`;
-  const initial = avatarInitial(displayHandle);
   const when = formatTime(props.createdAt);
 
   const likesShown = props.likesCount ?? props.likes ?? 0;
@@ -337,9 +332,19 @@ export default function PostCard(props: PostCardInput) {
 
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-blue-500 text-sm font-bold text-white">
-              {initial}
-            </div>
+            {anon ? (
+              <div className="shrink-0">
+                <Avatar username="?" src={null} size={40} />
+              </div>
+            ) : (
+              <Link
+                href={`/user/${props.userId}`}
+                onClick={(e) => e.stopPropagation()}
+                className="shrink-0 transition hover:opacity-90"
+              >
+                <Avatar username={rawName} src={props.authorAvatar} size={40} />
+              </Link>
+            )}
             <div className="min-w-0 space-y-0.5">
               {anon ? (
                 <span className="block truncate text-lg font-semibold leading-snug text-white">
@@ -442,13 +447,14 @@ export default function PostCard(props: PostCardInput) {
           )}
         </div>
 
-        {props.imageUrl ? (
+        {props.imageUrl && !storyImgBroken ? (
           <div className="overflow-hidden rounded-xl border border-white/10 shadow-[0_8px_32px_rgba(168,85,247,0.2)]">
             <img
               src={props.imageUrl}
               alt={props.title || "Story image"}
               className="aspect-video w-full object-cover transition duration-300 group-hover:brightness-105"
               loading="lazy"
+              onError={() => setStoryImgBroken(true)}
             />
           </div>
         ) : null}

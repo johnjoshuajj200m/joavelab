@@ -40,6 +40,7 @@ yarn-error.log*
 .env.development
 .env.production
 .env*
+!.env.example
 
 # vercel
 .vercel
